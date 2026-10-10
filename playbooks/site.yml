@@ -19,8 +19,8 @@
     - name: "Apply configuration statements that require a reboot"
       juniper.device.config:
         load: "merge"
+        format: "text"
         lines: "{{ junos_reboot_required }}"
-        format: "set"
         comment: "Loaded configuration that required reboot with Ansible"
         timeout: 300
       when: junos_reboot_required is defined and junos_reboot_required | length > 0
@@ -28,18 +28,17 @@
 
     - name: "Ensure Junos OS configuration tiers are merged"
       ansible.builtin.set_fact:
-        merged_junos_config: >-
-          {{
-            junos_config_base | default({})
-            | combine(junos_config_group | default({}), recursive=True)
-            | combine(junos_config_host | default({}), recursive=True, list_merge='replace')
-          }}
+        junos_config_merged: |
+          {{ junos_reboot_required | default('') }}
+          {{ junos_config_base | default('') }}
+          {{ junos_config_group | default('') }}
+          {{ junos_config_host | default('') }}
 
     - name: "Ensure Junos OS configuration is applied with Ansible"
       juniper.device.config:
-        load: "merge"
+        load: "override"
         format: "text"
-        lines: "{{ merged_junos_config | iambryant.junos.to_junos }}"
+        lines: "{{ junos_config_merged }}"
         comment: "{{ commit_message | default('Automated deployment via Ansible') }}"
         timeout: 300
 

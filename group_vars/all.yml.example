@@ -1,34 +1,139 @@
 ---
 # Encrypt passwords with Ansible vault!!!
 # Plaintext: test123
-system_root_authentication: "$6$E2YCaP1Z4h30.nKy$YxS6uOV9sVplHYBpAbjaKHJWyV0jeWQTnKnc2X2VEhNrm0JYX0tS44c6SdRi0RTa9t6Uyxpek98cHgT4DsKff/"
+junos_root_password: "$6$E2YCaP1Z4h30.nKy$YxS6uOV9sVplHYBpAbjaKHJWyV0jeWQTnKnc2X2VEhNrm0JYX0tS44c6SdRi0RTa9t6Uyxpek98cHgT4DsKff/"
 
-system_login_users:
-  - name: "admin"
-    class: "super-user"
-    authentication_type: "encrypted-password"
-    # Plaintext: test123
-    authentication_value: "$6$E2YCaP1Z4h30.nKy$YxS6uOV9sVplHYBpAbjaKHJWyV0jeWQTnKnc2X2VEhNrm0JYX0tS44c6SdRi0RTa9t6Uyxpek98cHgT4DsKff/"
-
-management_gateway: "192.168.1.1"
-
-junos_config_base:
-  system:
-    name-server:
-      - "8.8.4.4 routing-instance mgmt_junos" # dns.google
-      - "8.8.8.8 routing-instance mgmt_junos" # dns.google
-    syslog:
-      archive:
-        size: "100k"
-        files: 3
-      "user *":
-        any: emergency
-      "file interactive-commands":
-        interactive-commands: any
-      "file messages":
-        any: notice
-        authorization: info
-    ntp:
-      server:
-        - "129.6.15.28 routing-instance mgmt_junos" # time-a-g.nist.gov
-        - "129.6.15.29 routing-instance mgmt_junos" # time-b-g.nist.gov
+junos_config_base: |
+  system {
+      host-name {{ inventory_hostname.split('.')[0] }};
+      root-authentication {
+          encrypted-password {{ junos_root_password | trim }};
+      }
+      login {
+          user admin {
+              class super-user;
+              authentication {
+                  {# Plaintext: test123 #}
+                  encrypted-password "$6$E2YCaP1Z4h30.nKy$YxS6uOV9sVplHYBpAbjaKHJWyV0jeWQTnKnc2X2VEhNrm0JYX0tS44c6SdRi0RTa9t6Uyxpek98cHgT4DsKff/";
+              }
+          }
+      }
+      services {
+          ssh {
+              root-login deny;
+          }
+          netconf {
+              ssh;
+              rfc-compliant;
+              yang-compliant;
+          }
+      }
+      domain-name {{ inventory_hostname.split('.')[1:] | join('.') }};
+      management-instance;
+      name-server {
+          192.168.1.10 routing-instance mgmt_junos;
+          192.168.1.11 routing-instance mgmt_junos;
+      }
+      syslog {
+          archive {
+              size 100k;
+              files 3;
+          }
+          user * {
+              any emergency;
+          }
+          file interactive-commands {
+              interactive-commands any;
+          }
+          file messages {
+              any notice;
+              authorization info;
+          }
+      }
+      ntp {
+          server 192.168.1.12 routing-instance mgmt_junos;
+          server 192.168.1.13 routing-instance mgmt_junos;
+      }
+  }
+  interfaces {
+      {{ junos_management_interface | default('fxp0') }} {
+          unit 0 {
+              family inet {
+                  address {{ junos_management_ip }};
+              }
+          }
+      }
+  }
+  routing-instances {
+      mgmt_junos {
+          description "Management VRF";
+          routing-options {
+              static {
+                  route 0.0.0.0/0 next-hop 192.168.2.1;
+              }
+          }
+      }
+  }
+  policy-options {
+      prefix-list REMOTE-ACCESS-IPV4 {
+          192.168.3.0/24;
+      }
+  }
+  firewall {
+      family inet {
+          filter PROTECT-RE-IPV4 {
+              interface-specific;
+              term SSH {
+                  from {
+                      source-prefix-list {
+                          REMOTE-ACCESS-IPV4;
+                      }
+                      protocol tcp;
+                      destination-port ssh;
+                  }
+                  then {
+                      count PERMIT-SSH-IPV4;
+                      accept;
+                  }
+              }
+              term NETCONF {
+                  from {
+                      source-prefix-list {
+                          REMOTE-ACCESS-IPV4;
+                      }
+                      protocol tcp;
+                      destination-port 830;
+                  }
+                  then {
+                      count PERMIT-NETCONF-IPV4;
+                      accept;
+                  }
+              }
+              term ICMP-BAD-TYPE {
+                  from {
+                      protocol icmp;
+                      icmp-type [ router-advertisement redirect ];
+                  }
+                  then {
+                      count DISCARD-ICMP-BAD-TYPE-IPV4;
+                      discard;
+                  }
+              }
+              term ICMP {
+                  from {
+                      protocol icmp;
+                  }
+                  then {
+                      count PERMIT-ICMP-IPV4;
+                      accept;
+                  }
+              }
+              term DENY-ALL {
+                  then {
+                      count DENY-ALL-IPV4;
+                      discard;
+                  }
+              }
+          }
+      }
+  }
