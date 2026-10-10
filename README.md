@@ -6,11 +6,10 @@
 
 The playbooks in this repository configure my Junos OS infrastructure from the ground up.
 
-A tiered approach is used for managing hosts. Host configurations are managed with files/templates, and are loaded in
-this order:
+A tiered approach is used for managing devices. Device configurations can be managed with the following playbooks:
 
-- `juniper.conf.j2`
-- `site.conf.j2`
+- `playbooks/bootstrap.yml`
+- `playbooks/site.yml`
 
 ### Why Bootstrap Over Serial?
 
@@ -22,83 +21,8 @@ as compatible with local DHCP + TFTP/HTTP setups. Bootstrapping over serial serv
 that; it loads and overwrites the base config on a new Juniper device with your preferred base config, over serial; no
 network needed!
 
-`juniper.conf.j2` is the initial bootstrap configuration loaded on a new host over serial.
-It is applied with `bootstrap.yml` in `playbooks/` and contains the following configuration:
-
-```text
-system {
-    host-name {{ inventory_hostname.split('.')[0] }};
-    root-authentication {
-        encrypted-password "{{ system_root_authentication | trim }}";
-    }
-    login {
-{% for user in system_login_users %}
-        user {{ user.name }} {
-            class {{ user.class }};
-            authentication {
-                {{ user.authentication_type }} "{{ user.authentication_value | trim }}";
-            }
-        }
-{% endfor %}
-    }
-    services {
-        ssh {
-            root-login deny;
-            protocol-version v2;
-            max-sessions-per-connection 64;
-            connection-limit 16;
-            rate-limit 50;
-        }
-        netconf {
-            ssh;
-            rfc-compliant;
-            yang-compliant;
-        }
-    }
-    auto-snapshot;
-    domain-name {{ inventory_hostname.split('.')[1:] | join('.') }};
-    {% if management_instance | default(true) | bool %}
-    management-instance;
-    {% endif %}
-}
-interfaces {
-    {#
-      You can set a different management interface if you don't want to use the default management interface; note
-      that the mgmt_junos VRF is hardcoded to only work with the default em0/fxp0/me0 interfaces, so you will need to
-      create a separate VRF if you want strict isolation.
-    #}
-    {% if management_interface is defined and management_interface %}
-    {{ management_interface }}
-    {% elif device_model == 'acx500' %}
-    fxp0
-    {% elif device_model.startswith(('acx5', 'acx6', 'qfx')) %}
-    em0
-    {% elif device_model.startswith('ex') %}
-    me0
-    {% else %}
-    fxp0
-    {% endif %} {
-        unit 0 {
-            family inet {
-                address {{ management_ip }};
-            }
-        }
-    }
-}
-{# You have the option of disabling the mgmt_junos VRF if you want, but it is enabled by default #}
-{% if management_instance | default(true) | bool %}
-routing-instances {
-    mgmt_junos {
-        description "Management VRF";
-        routing-options {
-            static {
-                route 0.0.0.0/0 next-hop {{ management_gateway }};
-            }
-        }
-    }
-}
-{% endif %}
-```
+The `bootstrap.yml` playbook uses the `junos_config_base` variable located in `group_vars/all.yml.example` as the
+initial configuration to load onto a new device over serial.
 
 It contains the minimum configuration needed to get a device ready for being managed with Ansible as well as any
 additional configuration needed for hardening the device straight out of the box.
@@ -107,32 +31,36 @@ additional configuration needed for hardening the device straight out of the box
 > `chassis auto-image-upgrade` is present in the configuration. The constant `Auto Image Upgrade` messages will pollute
 > Ansible's serial connection and cause tasks to hang. 
 
-Junos OS configurations are stored in three separate dictionaries: `junos_config_base`, `junos_config_group`, and
-`junos_config_host`. They are dictionaries that you can apply either as a base configuration for all hosts, for a group
-of hosts, or for a specific host. You can define your Junos OS configuration as YAML, and the `to_junos` plugin
-([from a separate Junos collection I've written](https://github.com/iambryant/ansible-collection-junos)) will translate
-it to Junos configuration! The dictionaries are merged like this:
+Typical Junos OS configurations are stored in three separate dictionaries: `junos_config_base`, `junos_config_group`,
+and `junos_config_host`. They store configuration in text blocks, and can be applied either as a base configuration for
+all devices, for a group of devices, or for a specific device/host.
 
-```yaml
+If you have configuration that requires a reboot, you can place it in `junos_config_reboot`. If Ansible notices any
+changes when applying that configuration to a device, it will trigger a reboot.
+
+When applying configuration with the `juniper.device.config` module, the `override` option is used to enforce state.
+As such, all configuration blocks are merged into one to represent the full configuration for a device.
+
+```text
 - name: "Ensure Junos OS configuration tiers are merged"
   ansible.builtin.set_fact:
-    merged_junos_config: >-
-      {{
-        junos_config_base | default({})
-        | combine(junos_config_group | default({}), recursive=True)
-        | combine(junos_config_host | default({}), recursive=True, list_merge='replace')
-      }}
+    junos_config_merged: |
+      {{ junos_config_reboot | default('') }}
+      {{ junos_config_base | default('') }}
+      {{ junos_config_group | default('') }}
+      {{ junos_config_host | default('') }}
 ```
 
 For examples, please view the `.example` files in `host_vars` and `group_vars`. Ansible still handles pushing and
 managing the configuration using the `juniper.device.config` module.
 
-`site.conf.j2` is applied using the `site.yml` playbook, and can be run like this (`commit_message` isn't required but
-is good practice for informative commits):
+The merged Junos configuration is applied using the `site.yml` playbook, and can be run like this:
 
 ```text
-ansible-playbook site.yml -e "commit_message='Ensure my example configuration is applied'"
+ansible-playbook playbooks/site.yml -e "commit_message='Ensure my example configuration is applied'"
 ```
+
+`commit_message` isn't required but is good practice for informative commits.
 
 **Please note that the templates/configuration in this repository are by no means absolute. If you believe your usecases
 are different or if you find my configuration to not be as advanced, please feel free to create a pull request or fork

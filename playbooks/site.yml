@@ -20,16 +20,16 @@
       juniper.device.config:
         load: "merge"
         format: "text"
-        lines: "{{ junos_reboot_required }}"
+        lines: "{{ junos_config_reboot }}"
         comment: "Loaded configuration that required reboot with Ansible"
         timeout: 300
-      when: junos_reboot_required is defined and junos_reboot_required | length > 0
+      when: junos_config_reboot is defined and junos_config_reboot | length > 0
       notify: "Reboot device"
 
     - name: "Ensure Junos OS configuration tiers are merged"
       ansible.builtin.set_fact:
         junos_config_merged: |
-          {{ junos_reboot_required | default('') }}
+          {{ junos_config_reboot | default('') }}
           {{ junos_config_base | default('') }}
           {{ junos_config_group | default('') }}
           {{ junos_config_host | default('') }}
