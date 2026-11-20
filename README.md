@@ -27,7 +27,8 @@ initial configuration to load onto a new device over serial.
 It contains the minimum configuration needed to get a device ready for being managed with Ansible as well as any
 additional configuration needed for hardening the device straight out of the box.
 
-> [!NOTE] If you are managing the device over serial, make sure to run `delete chassis auto-image-upgrade` if 
+> [!NOTE]
+> If you are managing the device over serial, make sure to run `delete chassis auto-image-upgrade` if 
 > `chassis auto-image-upgrade` is present in the configuration. The constant `Auto Image Upgrade` messages will pollute
 > Ansible's serial connection and cause tasks to hang. 
 
