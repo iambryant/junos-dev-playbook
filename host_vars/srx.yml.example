@@ -1,0 +1,92 @@
+---
+junos_config_host: |
+  system {
+      services {
+          dhcp-local-server {
+              group LOCAL {
+                  interface ge-0/0/1.0;
+              }
+          }
+      }
+  }
+  interfaces {
+      ge-0/0/1 {
+          description "TRUST";
+          unit 0 {
+              family inet {
+                  address 192.168.2.1/24;
+              }
+          }
+      }
+  }
+  security {
+      nat {
+          source {
+              rule-set TRUST-TO-UNTRUST {
+                  from zone TRUST;
+                  to zone UNTRUST;
+                  rule source-nat-rule {
+                      match {
+                          source-address 0.0.0.0/0;
+                      }
+                      then {
+                          source-nat {
+                              interface;
+                          }
+                      }
+                  }
+              }
+          }
+      }
+      policies {
+          from-zone TRUST to-zone UNTRUST {
+              policy TRUST-TO-UNTRUST {
+                  match {
+                      source-address any;
+                      destination-address any;
+                      application any;
+                  }
+                  then {
+                      permit;
+                  }
+              }
+          }
+      }
+      zones {
+          security-zone TRUST {
+              interfaces {
+                  ge-0/0/1.0 {
+                      host-inbound-traffic {
+                          system-services {
+                              dhcp;
+                              dhcpv6;
+                              ping;
+                          }
+                      }
+                  }
+              }
+          }
+      }
+  }
+  access {
+      address-assignment {
+          pool TRUST-POOL {
+              family inet {
+                  network 192.168.2.0/24;
+                  range TRUST-RANGE {
+                      low 192.168.2.2;
+                      high 192.168.2.254;
+                  }
+                  dhcp-attributes {
+                      name-server {
+                          8.8.8.8;
+                          8.8.4.4;
+                      }
+                      router {
+                          192.168.2.1;
+                      }
+                  }
+              }
+          }
+      }
+  }
