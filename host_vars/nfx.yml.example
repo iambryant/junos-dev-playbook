@@ -1,0 +1,295 @@
+---
+junos_management_ip: "192.168.1.11/24"
+
+junos_config_reboot: |
+  system {
+      memory {
+          hugepages {
+              page-size 1024 {
+                  page-count 22;
+              }
+          }
+      }
+  }
+
+junos_config_host: |
+  interfaces {
+      apply-groups NFX-SXE-DEFAULT;
+      sxe-0/0/0 {
+          unit 0 {
+              family ethernet-switching {
+                  interface-mode trunk;
+                  vlan {
+                      members VSRX-01-WAN-01;
+                  }
+              }
+          }
+      }
+      sxe-0/0/1 {
+          unit 0 {
+              family ethernet-switching {
+                  interface-mode trunk;
+                  vlan {
+                      members VSRX-01-WAN-02;
+                  }
+              }
+          }
+      }
+      ge-0/0/8 {
+          unit 0 {
+              family ethernet-switching {
+                  vlan {
+                      members VSRX-01-WAN-01;
+                  }
+              }
+          }
+      }
+      ge-0/0/9 {
+          unit 0 {
+              family ethernet-switching {
+                  vlan {
+                      members VSRX-01-WAN-02;
+                  }
+              }
+          }
+      }
+  }
+  vlans {
+      VSRX-01-WAN-01 {
+          vlan-id 100;
+      }
+      VSRX-01-WAN-02 {
+          vlan-id 200;
+      }
+  }
+  vmhost {
+      vlans {
+          VSRX-01-WAN-01 {
+              vlan-id 100;
+          }
+          VSRX-01-WAN-02 {
+              vlan-id 200;
+          }
+          VSRX-01-LAN-01 {
+              vlan-id 300;
+          }
+      }
+  }
+
+vnf_instances:
+  - name: "vsrx-01"
+    domain: "local"
+    type: "vsrx"
+    vcpu_count: 2
+    memory: 8388608
+    vcpu_mapping:
+      - virtual_cpu: 0
+        physical_cpu: 2
+      - virtual_cpu: 1
+        physical_cpu: 8
+    hardware_virtualization: true
+    hugepage: true
+    no_default_interfaces: true
+    interfaces:
+      - name: "eth0"
+        usage: "out-of-band"
+      - name: "eth1"
+        usage: "vlan"
+        mode: "access"
+        vlan_name: "VSRX-01-WAN-01"
+      - name: "eth2"
+        usage: "vlan"
+        mode: "access"
+        vlan_name: "VSRX-01-WAN-02"
+      - name: "eth3"
+        usage: "vlan"
+        mode: "access"
+        vlan_name: "VSRX-01-LAN-01"
+    config_drive:
+      juniper_config: |
+        system {
+            host-name vsrx-01;
+            root-authentication {
+                encrypted-password {{ junos_root_password | trim }};
+            }
+            login {
+                user admin {
+                    class super-user;
+                    authentication {
+                        {# Plaintext: test123 #}
+                        encrypted-password "$6$E2YCaP1Z4h30.nKy$YxS6uOV9sVplHYBpAbjaKHJWyV0jeWQTnKnc2X2VEhNrm0JYX0tS44c6SdRi0RTa9t6Uyxpek98cHgT4DsKff/";
+                    }
+                }
+            }
+            services {
+                ssh {
+                    root-login deny;
+                    protocol-version v2;
+                    max-sessions-per-connection 64;
+                    connection-limit 16;
+                    rate-limit 50;
+                }
+                netconf {
+                    ssh;
+                    rfc-compliant;
+                    yang-compliant;
+                }
+            }
+            auto-snapshot;
+            domain-name local;
+            management-instance;
+            name-server 8.8.4.4 routing-instance mgmt_junos;
+            name-server 8.8.8.8 routing-instance mgmt_junos;
+            syslog {
+                archive {
+                    size 100k;
+                    files 3;
+                }
+                user * {
+                    any emergency;
+                }
+                file interactive-commands {
+                    interactive-commands any;
+                }
+                file messages {
+                    any notice;
+                    authorization info;
+                }
+            }
+            ntp {
+                server 129.6.15.28 routing-instance mgmt_junos;
+                server 129.6.15.29 routing-instance mgmt_junos;
+            }
+        }
+        interfaces {
+            fxp0 {
+                unit 0 {
+                    family inet {
+                        address 192.168.1.12/24;
+                    }
+                }
+            }
+            lo0 {
+                unit 0 {
+                    family inet {
+                        address 127.0.0.1/32;
+                        filter {
+                            input PROTECT-RE-IPV4;
+                        }
+                    }
+                }
+            }
+        }
+        routing-instances {
+            mgmt_junos {
+                description "Management VRF";
+                routing-options {
+                    static {
+                        route 0.0.0.0/0 next-hop 192.168.1.1;
+                    }
+                }
+            }
+        }
+        policy-options {
+            prefix-list REMOTE-ACCESS-IPV4 {
+                192.168.2.0/24;
+            }
+        }
+        firewall {
+            family inet {
+                filter PROTECT-RE-IPV4 {
+                    interface-specific;
+                    term SSH {
+                        from {
+                            source-prefix-list {
+                                REMOTE-ACCESS-IPV4;
+                            }
+                            protocol tcp;
+                            destination-port ssh;
+                        }
+                        then {
+                            count PERMIT-SSH-IPV4;
+                            accept;
+                        }
+                    }
+                    term NETCONF {
+                        from {
+                            source-prefix-list {
+                                REMOTE-ACCESS-IPV4;
+                            }
+                            protocol tcp;
+                            destination-port 830;
+                        }
+                        then {
+                            count PERMIT-NETCONF-IPV4;
+                            accept;
+                        }
+                    }
+                    term ICMP-BAD-TYPE {
+                        from {
+                            protocol icmp;
+                            icmp-type [ router-advertisement redirect ];
+                        }
+                        then {
+                            count DISCARD-ICMP-BAD-TYPE-IPV4;
+                            discard;
+                        }
+                    }
+                    term ICMP {
+                        from {
+                            protocol icmp;
+                        }
+                        then {
+                            count PERMIT-ICMP-IPV4;
+                            accept;
+                        }
+                    }
+                    term DENY-ALL {
+                        then {
+                            count DENY-ALL-IPV4;
+                            discard;
+                        }
+                    }
+                }
+            }
+        }
+
+  - name: "ubuntu-01"
+    domain: "local"
+    type: "linux"
+    vcpu_count: 2
+    memory: 8388608
+    vcpu_mapping:
+      - virtual_cpu: 0
+        physical_cpu: 2
+      - virtual_cpu: 1
+        physical_cpu: 8
+    hardware_virtualization: true
+    hugepage: true
+    no_default_interfaces: true
+    interfaces:
+      - name: "eth0"
+        usage: "vlan"
+        mode: "access"
+        vlan_name: "VSRX-01-LAN-01"
+    config_drive:
+      user_data:
+        chpasswd:
+          expire: False
+        users:
+          - name: ops
+            gecos: Management user
+            shell: /bin/bash
+            ssh_authorized_keys:
+              - ssh-ed25519 <ssh_key_here>
+            sudo: "ALL=(ALL) NOPASSWD:ALL"
+            lock_passwd: false
+        package_upgrade: true
+
+      network_config:
+        version: 1
+        config:
+          - type: physical
+            name: ens3
+            subnets:
+              - type: dhcp

@@ -1,0 +1,14 @@
+---
+junos_config_group: |
+  groups {
+      NFX-SXE-DEFAULT {
+          interfaces {
+              "<sxe-*>" {
+                  mtu 9192;
+                  ether-options {
+                      no-flow-control;
+                  }
+              }
+          }
+      }
+  }

@@ -31,8 +31,8 @@ junos_config_base: |
       domain-name {{ inventory_hostname.split('.')[1:] | join('.') }};
       management-instance;
       name-server {
-          192.168.1.10 routing-instance mgmt_junos;
-          192.168.1.11 routing-instance mgmt_junos;
+          8.8.4.4 routing-instance mgmt_junos;
+          8.8.8.8 routing-instance mgmt_junos;
       }
       syslog {
           archive {
@@ -51,8 +51,8 @@ junos_config_base: |
           }
       }
       ntp {
-          server 192.168.1.12 routing-instance mgmt_junos;
-          server 192.168.1.13 routing-instance mgmt_junos;
+          server 129.6.15.28 routing-instance mgmt_junos;
+          server 129.6.15.29 routing-instance mgmt_junos;
       }
   }
   interfaces {
@@ -63,20 +63,30 @@ junos_config_base: |
               }
           }
       }
+      lo0 {
+          unit 0 {
+              family inet {
+                  address 127.0.0.1/32;
+                  filter {
+                      input PROTECT-RE-IPV4;
+                  }
+              }
+          }
+      }
   }
   routing-instances {
       mgmt_junos {
           description "Management VRF";
           routing-options {
               static {
-                  route 0.0.0.0/0 next-hop 192.168.2.1;
+                  route 0.0.0.0/0 next-hop 192.168.1.1;
               }
           }
       }
   }
   policy-options {
       prefix-list REMOTE-ACCESS-IPV4 {
-          192.168.3.0/24;
+          192.168.2.0/24;
       }
   }
   firewall {
