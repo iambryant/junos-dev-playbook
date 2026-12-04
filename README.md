@@ -14,8 +14,8 @@ A tiered approach is used for managing devices. Device configurations can be man
 ### Why Bootstrap Over Serial?
 
 Normally, you'd use ZTP to load base configurations on Juniper devices. ZTP is Juniper's solution to loading a base
-configuration on a new/factory-reset device. You can read about it here:
-https://www.juniper.net/documentation/us/en/software/junos/junos-install-upgrade/topics/topic-map/zero-touch-provision.html#id-zero-touch-provisioning-using-dhcp-options
+configuration on a new/factory-reset device. You can read about it [here](https://networkingdocs.hpe.com/documentation/us/en/software/junos/junos-install-upgrade/topics/topic-map/zero-touch-provision.html).
+
 However, oftentimes device base configs are written to prefer external servers like redirect.juniper.net and aren't
 as compatible with local DHCP + TFTP/HTTP setups. Bootstrapping over serial serves to be an easy solution to replace
 that; it loads and overwrites the base config on a new Juniper device with your preferred base config, over serial; no
