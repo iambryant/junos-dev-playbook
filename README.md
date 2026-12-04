@@ -132,11 +132,13 @@ parallelization:
 The following tables list the CPU to core mappings for the NFX250 models:
 
 **NFX250-LS1**
+|        |      |      |      |      |
 | :---   | :--- | :--- | :--- | :--- |
 | `Core` | 0    | 1    | 2    | 3    |
 | `CPU`  | 0,4  | 1,5  | 2,6  | 3,7  |
 
 **NFX250-S1 and NFX250-S2**
+|        |      |      |      |      |      |      |
 | :---   | :--- | :--- | :--- | :--- | :--- | :--- |
 | `Core` | 0    | 1    | 2    | 3    | 4    | 5    |
 | `CPU`  | 0,6  | 1,7  | 2,8  | 3,9  | 4,10 | 5,11 |
