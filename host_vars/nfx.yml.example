@@ -70,6 +70,8 @@ junos_config_host: |
           VSRX-01-WAN-02 {
               vlan-id 200;
           }
+          /* Since this LAN vlan is used for internal VNF traffic and isn't connected to a front panel port,
+             it only needs to be present in vmhost */
           VSRX-01-LAN-01 {
               vlan-id 300;
           }
