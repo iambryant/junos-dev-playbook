@@ -285,7 +285,6 @@ vnf_instances:
             ssh_authorized_keys:
               - ssh-ed25519 <ssh_key_here>
             sudo: "ALL=(ALL) NOPASSWD:ALL"
-            lock_passwd: false
         package_upgrade: true
 
       network_config:
