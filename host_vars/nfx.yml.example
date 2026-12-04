@@ -277,7 +277,7 @@ vnf_instances:
         chpasswd:
           expire: False
         users:
-          - name: ops
+          - name: admin
             gecos: Management user
             shell: /bin/bash
             ssh_authorized_keys:
