@@ -104,8 +104,8 @@ benefits others:
 More often than not, Juniper guides can be incorrect or have typos. For example, Juniper's guide [here](https://www.juniper.net/documentation/us/en/software/junos/interfaces-ethernet/topics/topic-map/management-ethernet-interfaces.html)
 says the following concerning management interfaces on the `ACX Series`:
 
-- ACX Series routers that support management interface uses em0 as the management port for Junos OS platforms.
-- ACX Series routers that support management interface uses re0:mgmt-0 as the management port for Junos Evolved platforms.
+- ACX Series routers that support management interface uses `em0` as the management port for Junos OS platforms.
+- ACX Series routers that support management interface uses `re0:mgmt-0` as the management port for Junos Evolved platforms.
 
 Technically, this information is not correct. Linked below are guides for the following models:
 
@@ -132,13 +132,11 @@ parallelization:
 The following tables list the CPU to core mappings for the NFX250 models:
 
 **NFX250-LS1**
-|        |      |      |      |      |
 | :---   | :--- | :--- | :--- | :--- |
 | `Core` | 0    | 1    | 2    | 3    |
 | `CPU`  | 0,4  | 1,5  | 2,6  | 3,7  |
 
 **NFX250-S1 and NFX250-S2**
-|        |      |      |      |      |      |      |
 | :---   | :--- | :--- | :--- | :--- | :--- | :--- |
 | `Core` | 0    | 1    | 2    | 3    | 4    | 5    |
 | `CPU`  | 0,6  | 1,7  | 2,8  | 3,9  | 4,10 | 5,11 |
